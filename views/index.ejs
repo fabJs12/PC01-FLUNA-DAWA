@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Productos y Usuarios</title>
+    <!-- SEO meta tags -->
+    <meta name="description" content="Dashboard de gestión de items mediante API REST, permitiendo consumo de APIs externas">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+    <h1>Productos y Usuarios</h1>
+
+    <div class="container">
+        <!-- SECCION ITEMS (CRUD) -->
+        <div class="section">
+            <div class="section-header">
+                <h2>Mis Productos</h2>
+            </div>
+            
+            <form id="itemForm" class="form-group">
+                <input type="hidden" id="itemId">
+                <div class="form-group">
+                    <label for="nombre">Nombre</label>
+                    <input type="text" id="nombre" required placeholder="Ej: Laptop XYZ">
+                </div>
+                <div class="form-group">
+                    <label for="desc">Descripción</label>
+                    <textarea id="desc" required placeholder="Breve descripción del item..." rows="3"></textarea>
+                </div>
+                <button type="submit" id="submitBtn">Crear Item</button>
+            </form>
+
+            <div class="card-list" id="itemsList">
+                <!-- Se llenará con JS -->
+            </div>
+        </div>
+
+        <!-- SECCION USUARIOS EXTERNOS -->
+        <div class="section">
+            <div class="section-header">
+                <h2>Usuarios Externos</h2>
+                <div style="display: flex; gap: 0.5rem;">
+                    <input type="text" id="cityFilter" placeholder="Filtrar por ciudad..." style="padding: 0.4rem; font-size: 0.8rem;">
+                    <button onclick="loadUsers()" style="padding: 0.4rem 0.8rem; width: auto;">Buscar</button>
+                </div>
+            </div>
+            
+            <div class="card-list" id="usersList">
+                <!-- Se llenará con JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL_ITEMS = '/items';
+        const API_URL_USERS = '/usuarios';
+
+        // CARGAR ITEMS
+        async function loadItems() {
+            try {
+                const res = await fetch(API_URL_ITEMS);
+                const items = await res.json();
+                const list = document.getElementById('itemsList');
+                list.innerHTML = '';
+                
+                items.forEach(item => {
+                    list.innerHTML += `
+                        <div class="card">
+                            <div class="card-title">${item.nombre}</div>
+                            <div class="card-desc">${item.descripción}</div>
+                            <div class="card-actions">
+                                <button onclick="editItem('${item.id}', '${item.nombre}', '${item.descripción}')" style="background:transparent; border: 1px solid var(--primary); color: var(--primary);">Editar</button>
+                                <button onclick="deleteItem('${item.id}')" class="danger">Eliminar</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // CREAR O ACTUALIZAR ITEM
+        document.getElementById('itemForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('itemId').value;
+            const nombre = document.getElementById('nombre').value;
+            const descripción = document.getElementById('desc').value;
+
+            const method = id ? 'PUT' : 'POST';
+            const url = id ? `${API_URL_ITEMS}/${id}` : API_URL_ITEMS;
+
+            try {
+                const res = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nombre, descripción })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    document.getElementById('itemForm').reset();
+                    document.getElementById('itemId').value = '';
+                    document.getElementById('submitBtn').innerText = 'Crear Item';
+                    loadItems();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        // EDITAR ITEM (Prepara el form)
+        function editItem(id, nombre, desc) {
+            document.getElementById('itemId').value = id;
+            document.getElementById('nombre').value = nombre;
+            document.getElementById('desc').value = desc;
+            document.getElementById('submitBtn').innerText = 'Actualizar Item';
+        }
+
+        // ELIMINAR ITEM
+        async function deleteItem(id) {
+            if(!confirm('¿Estás seguro de eliminar este item?')) return;
+            try {
+                await fetch(`${API_URL_ITEMS}/${id}`, { method: 'DELETE' });
+                loadItems();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // CARGAR USUARIOS
+        async function loadUsers() {
+            const city = document.getElementById('cityFilter').value;
+            let url = API_URL_USERS;
+            if (city) {
+                url += `?ciudad=${encodeURIComponent(city)}`;
+            }
+
+            try {
+                const list = document.getElementById('usersList');
+                list.innerHTML = '<p style="color:var(--text-muted)">Cargando...</p>';
+                
+                const res = await fetch(url);
+                const users = await res.json();
+                list.innerHTML = '';
+                
+                if (users.length === 0) {
+                    list.innerHTML = '<p style="color:var(--text-muted)">No se encontraron usuarios.</p>';
+                    return;
+                }
+
+                users.forEach(user => {
+                    list.innerHTML += `
+                        <div class="card">
+                            <div class="card-title">${user.nombre} <span class="badge">${user.ciudad}</span></div>
+                            <div class="card-desc">${user.email}</div>
+                        </div>
+                    `;
+                });
+            } catch (err) {
+                console.error(err);
+                document.getElementById('usersList').innerHTML = '<p style="color:#ff5555">Error al cargar usuarios.</p>';
+            }
+        }
+
+        // INIT
+        loadItems();
+        loadUsers();
+    </script>
+</body>
+</html>
